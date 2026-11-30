@@ -2,7 +2,7 @@
 
 Aplikasi peringatan lubang untuk pengendara. HP ditaruh di balik kaca depan dan mengirim frame kamera ke server, model computer vision mendeteksi kerusakan jalan (retak & lubang), lalu HP memberi peringatan suara kalau ada lubang di depan. Fokus hanya untuk pengendara: tidak ada pelaporan ke pemerintah dan tidak ada dashboard admin.
 
-**Video demo (59 detik, ada suara):** [`docs/demo/roadsense-driver-demo.mp4`](docs/demo/roadsense-driver-demo.mp4), simulasi dashcam POV, peringatan lubang, ringkasan perjalanan, dan History (inference dummy).
+**Video demo (59 detik, ada suara):** [`docs/demo/roadsense-driver-demo.mp4`](docs/demo/roadsense-driver-demo.mp4), simulasi dashcam POV, peringatan lubang, ringkasan perjalanan, dan History (direkam dengan inference dummy, sebelum model baru).
 
 ## Stack
 
@@ -41,7 +41,7 @@ git clone https://github.com/gracielajoel/roadsense.git
 cd roadsense
 ```
 
-Repo ikut membawa file model (`roadsense-backend/weights/*.pt`, sekitar 100 MB), jadi clone pertama agak lama.
+Repo ikut membawa file model (`roadsense-backend/weights/*.pt`: model aktif `rdd_id_stage2.pt` 20 MB dan model lama 100 MB), jadi clone pertama agak lama.
 
 ### 2. Database (Docker)
 

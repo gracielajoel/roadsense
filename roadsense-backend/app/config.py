@@ -8,8 +8,8 @@ load_dotenv()  # baca file .env di folder tempat uvicorn dijalankan
 DATABASE_URL = os.getenv("DATABASE_URL", "sqlite:///./roadsense.db")
 STORAGE_DIR = Path(os.getenv("STORAGE_DIR", "./storage"))
 # --- Model deteksi (dipakai inference.py asli) ---
-MODEL_PATH = Path(os.getenv("MODEL_PATH", "./weights/model.pt"))
-MODEL_IMGSZ = int(os.getenv("MODEL_IMGSZ", "512"))
+MODEL_PATH = Path(os.getenv("MODEL_PATH", "./weights/rdd_id_stage2.pt"))
+MODEL_IMGSZ = int(os.getenv("MODEL_IMGSZ", "640"))
 MODEL_CONF = float(os.getenv("MODEL_CONF", "0.25"))
 TRACKER_CONFIG = os.getenv("TRACKER_CONFIG", "botsort.yaml")      # atau path ke YAML BoT-SORT kustom
 VID_STRIDE = max(1, int(os.getenv("VID_STRIDE", "1")))           # 1 = proses semua frame; 2 = tiap 2 frame, dst
