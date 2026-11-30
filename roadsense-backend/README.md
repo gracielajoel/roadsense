@@ -58,7 +58,7 @@ Salin dari `.env.example`. Variabel penting:
 | `DATABASE_URL`        | Postgres (default di contoh) atau SQLite (`sqlite:///./roadsense.db`)     |
 | `STORAGE_DIR`         | Folder video, evidence, foto after-repair (dibuat otomatis, tidak ikut git) |
 | `CORS_ORIGINS`        | Origin frontend yang diizinkan, pisah koma                                 |
-| `MODEL_PATH`          | File model `.pt` (default `./weights/budget80_map50_epoch79.pt`)          |
+| `MODEL_PATH`          | File model `.pt` (default `./weights/rdd_id_stage2.pt`, dilatih di 640 px) |
 | `MODEL_CONF`          | Ambang confidence deteksi (default 0.25)                                   |
 | `USE_DUMMY_INFERENCE` | `true` = deteksi palsu (cadangan demo), `false` = model asli               |
 | `SECRET_KEY`          | Kunci penanda token login. **Wajib diganti** di setiap mesin               |
@@ -92,7 +92,7 @@ Login memakai form-encoded: `POST /api/v1/auth/login` dengan `username` (email) 
 
 ## Mode Inference
 
-- `USE_DUMMY_INFERENCE=false`: video diproses model di `MODEL_PATH` (YOLO + BoT-SORT). Kelas model: Longitudinal Crack (`D00`), Transverse Crack (`D10`), Alligator Crack (`D20`), Pothole (`D40`).
+- `USE_DUMMY_INFERENCE=false`: video diproses model di `MODEL_PATH` (YOLO + BoT-SORT). Kelas model: Longitudinal Crack (`D00`), Transverse Crack (`D10`), Alligator Crack (`D20`), Pothole (`D40`); nama kelas boleh berupa nama lengkap atau kodenya langsung. Model default `rdd_id_stage2.pt` (mAP50 0,61 di data validasinya, `MODEL_IMGSZ=640`). Model lama `budget80_map50_epoch79.pt` masih ada di `weights/` sebagai pembanding.
 - `USE_DUMMY_INFERENCE=true`: hasil deteksi palsu, berguna sebagai cadangan demo.
 
 Model sementara ini cukup lemah dan sering tidak mendeteksi apa pun pada footage sehari-hari. Untuk melihat apa yang sebenarnya dilihat model:
@@ -104,19 +104,20 @@ python diagnose_video.py path\ke\video.mp4 0.10     # coba confidence lebih rend
 
 ## Live Scan dari HP
 
-HP ditaruh di balik kaca depan mobil dan mengirim **frame kamera** (JPEG ±25 KB, 1 per detik) ke server. Model jalan di server, bukan di HP, supaya HP tidak panas dan baterai awet.
+HP ditaruh di balik kaca depan mobil dan mengirim **frame kamera** (JPEG ±25 KB, default 2 per detik) ke server. Model jalan di server, bukan di HP, supaya HP tidak panas dan baterai awet.
 
 | Endpoint | Fungsi |
 | --- | --- |
 | `POST /api/v1/live/sessions` | Mulai sesi → `{ video_id, job_id }` |
-| `POST /api/v1/live/sessions/{video_id}/frames` | Multipart: `file` (JPEG), `t` (detik sejak mulai), `seq`, `lat`, `lng` → deteksi frame itu |
+| `POST /api/v1/live/sessions/{video_id}/frames` | Multipart: `file` (JPEG), `t` (detik sejak mulai), `seq`, `lat`, `lng`, opsional `sim_labels` → deteksi frame itu |
 | `POST /api/v1/live/sessions/{video_id}/end` | Akhiri sesi (job jadi `done`) |
 
 - Satu sesi live disimpan sebagai **satu baris `videos`** (`path` = `live/<uuid>`, tanpa file video) + satu `jobs` berstatus `processing` selama sesi jalan. Jadi event, report, statistik, dan halaman admin yang lama tetap jalan **tanpa migrasi tabel**. `VideoOut.is_live` = `true` untuk sesi ini.
 - Event langsung terisi `latitude`/`longitude` dari GPS HP, jadi bisa langsung dijadikan report.
 - **Deduplikasi:** kerusakan yang sama terlihat di beberapa frame. Deteksi sejenis digabung ke event lama kalau terakhir terlihat ≤ `LIVE_MERGE_SEC` detik lalu atau berjarak ≤ `LIVE_MERGE_METERS`. Evidence yang disimpan = frame dengan confidence tertinggi.
 - Model live memakai **instance YOLO terpisah** dari pemrosesan video upload, jadi video panjang yang sedang diproses tidak membuat live scan menunggu.
-- Inference per frame ±25 ms (GPU/CPU kuat). `USE_DUMMY_INFERENCE=true` juga berlaku untuk live scan: kerusakan palsu muncul 2-4 frame berturut-turut, jadi deduplikasi ikut teruji.
+- **Filter kotak diam:** lubang asli bergerak turun & membesar di frame saat mobil mendekat. Kotak yang tetap di posisi yang sama ≥ 1,5 detik (kotoran, stiker, atau pantulan di kaca depan) dibuang, dan titik itu diabaikan selama sesi (sampai 60 detik tidak terlihat). Di video uji dashcam Jakarta, ini menurunkan total peringatan dari 38 menjadi 3 dalam 3 menit (1 saat kotoran kaca pertama muncul, 2 di aspal rusak/tambalan), sementara lubang asli di video uji lain tetap diperingatkan. Efek samping: lubang yang terlihat saat mobil berhenti total tidak diperingatkan.
+- Inference per frame ±28 ms di CPU (frame 640 px). `USE_DUMMY_INFERENCE=true` juga berlaku untuk live scan: kerusakan palsu muncul 2-4 frame berturut-turut, jadi deduplikasi ikut teruji. Kalau HP mengirim `sim_labels` (mode simulasi dengan video demo berlabel), dummy memakai label itu, bukan kotak acak, supaya peringatan muncul tepat saat lubang di video terlihat. Model asli mengabaikan `sim_labels`.
 
 Setelan di `.env`: `LIVE_CONF` (default 0.35), `LIVE_MERGE_METERS` (15), `LIVE_MERGE_SEC` (4), `MAX_FRAME_KB` (1500).
 
