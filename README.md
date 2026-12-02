@@ -21,6 +21,15 @@ roadsense/
 └── README.md             # file ini
 ```
 
+## Cara Cepat (Windows, sekali klik)
+
+1. Pasang Python 3.12 (centang "Add python.exe to PATH") dan Node.js LTS. Docker Desktop opsional.
+2. Klik dua kali **`setup.bat`** (sekali saja). Tanpa Docker, database memakai file SQLite.
+3. Klik dua kali **`start.bat`** setiap mau memakai aplikasi. Browser terbuka ke http://localhost:5173.
+4. Login dengan `demo@roadsense.local` / `rahasia123`.
+
+Cara memakai aplikasinya (simulasi dashcam, peringatan lubang, History) ada di **[PANDUAN.md](PANDUAN.md)**. Langkah manual lengkap ada di bawah.
+
 ## Setup dari Nol (laptop baru)
 
 ### Yang harus terpasang dulu

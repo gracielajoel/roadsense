@@ -1,0 +1,2 @@
+# File batch Windows harus CRLF, kalau tidak goto/label bisa rusak
+*.bat text eol=crlf
