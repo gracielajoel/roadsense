@@ -1,5 +1,5 @@
 """
-Live scan dari HP: HP ditaruh di balik kaca depan, kirim frame kamera ~1x per detik,
+Live scan dari HP: HP ditaruh di balik kaca depan, kirim frame kamera ~2x per detik,
 server menjalankan deteksi dan langsung menyimpan Damage Event (lengkap dengan GPS).
 
 Satu sesi live = satu baris Video (path "live/<uuid>", tanpa file video) + satu Job.
@@ -22,7 +22,7 @@ from .. import models
 from ..config import LIVE_MERGE_METERS, LIVE_MERGE_SEC, MAX_FRAME_KB, STORAGE_DIR
 from ..db import get_db
 from ..deps import ensure_video_access, get_current_user
-from ..services.live import detect_frame, distance_m
+from ..services.live import StaticFilter, detect_frame, distance_m
 
 router = APIRouter(prefix="/live", tags=["live"])
 
@@ -32,6 +32,8 @@ LIVE_PREFIX = "live/"
 # setelah itu timestamp_sec event (frame terbaiknya) dipakai sebagai gantinya.
 _last_seen: dict[int, dict[int, float]] = {}
 _session_locks: dict[int, threading.Lock] = {}
+# video_id -> filter kotak yang diam di frame (kotoran/stiker di kaca depan)
+_static: dict[int, StaticFilter] = {}
 _locks_guard = threading.Lock()
 
 
@@ -98,6 +100,9 @@ def send_frame(
     seq: int = Form(0, ge=0, description="Nomor urut frame dari HP"),
     lat: float | None = Form(None, ge=-90, le=90),
     lng: float | None = Form(None, ge=-180, le=180),
+    sim_labels: str | None = Form(
+        None, max_length=4000, description="Mode simulasi: label kerusakan asli di frame ini (hanya dipakai dummy inference)"
+    ),
     user: models.User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
@@ -113,13 +118,14 @@ def send_frame(
 
     started = datetime.now()
     try:
-        detections = detect_frame(jpeg)
+        detections = detect_frame(jpeg, sim_labels)
     except ValueError as exc:
         raise HTTPException(400, str(exc)) from None
     inference_ms = int((datetime.now() - started).total_seconds() * 1000)
 
     out: list[LiveDetectionOut] = []
     with _session_lock(video_id):
+        detections = _static.setdefault(video_id, StaticFilter()).filter(t, detections)
         events = db.query(models.DamageEvent).filter_by(video_id=video_id).all()
         seen = _last_seen.setdefault(video_id, {})
         used: set[int] = set()  # satu event hanya dicocokkan sekali per frame
@@ -197,6 +203,7 @@ def end_session(
         job.status, job.progress = "done", 100
         db.commit()
     _last_seen.pop(video_id, None)
+    _static.pop(video_id, None)
     with _locks_guard:
         _session_locks.pop(video_id, None)
     total = db.query(models.DamageEvent).filter_by(video_id=video_id).count()
